@@ -185,10 +185,33 @@ public sealed class ConnectorPluginLoadingTests
         Assert.NotNull(registry.Find("grpc"));
     }
 
-    private static string PackageDirectory => Path.Combine(AppContext.BaseDirectory, "connector-fixtures", "plugins");
+    private static readonly Lazy<string> Bundled = new(InstallBundled);
+
+    private static string PackageDirectory => Bundled.Value;
 
     private static BundledPluginCatalog BundledCatalog() =>
-        BundledPluginCatalog.Read(Path.Combine(PackageDirectory, BundledPluginCatalog.FileName));
+        new(PluginDiscovery.Scan([new PluginSource(PackageDirectory, PluginTrust.Bundled)]).Select(plugin =>
+            new BundledPluginEntry(plugin.Manifest!.Id, plugin.Manifest.Version, PluginContent.ComputeHash(plugin.Directory))));
+
+    // The packed connectors, unpacked once by the installer into a folder the tests load as the application's bundled plugins.
+    private static string InstallBundled()
+    {
+        var root = Directory.CreateTempSubdirectory("Invoklet-bundled-connectors").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        };
+        var directory = Path.Combine(root, "plugins");
+        var installer = new PluginPackageInstaller(directory, new PluginInventoryStore(Path.Combine(root, PluginInventory.FileName)),
+            BundledPluginCatalog.Empty);
+        foreach (var archive in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "connector-packages"), "tervforge.*.nupkg").Order(StringComparer.Ordinal))
+        {
+            using var prepared = installer.PrepareArchive(archive);
+            installer.Install(prepared);
+        }
+        return directory;
+    }
 
     private static PluginSession LoadUser(ConnectionDriverRegistry registry, SampleConnectorPackage package) =>
         new PluginLoader(new PluginLoaderOptions

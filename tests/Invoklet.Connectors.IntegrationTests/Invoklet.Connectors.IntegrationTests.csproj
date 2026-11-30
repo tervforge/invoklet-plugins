@@ -5,7 +5,6 @@
     <IsPackable>false</IsPackable>
     <IsTestProject Condition="'$(CI)' == 'true'">false</IsTestProject>
     <RootNamespace>Invoklet.Connectors.IntegrationTests</RootNamespace>
-    <InvokletBundledPluginsBuildSubdirectory>connector-fixtures</InvokletBundledPluginsBuildSubdirectory>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
