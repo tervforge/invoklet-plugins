@@ -1,4 +1,5 @@
 using Invoklet.Connectors.Postgres;
+using Invoklet.Connectors.PostgresSql;
 using Invoklet.Connectors.SqlServer;
 using Invoklet.Contracts.Connections;
 using Invoklet.Windows.Models;
@@ -9,6 +10,8 @@ namespace Invoklet.Connectors.Tests.Connectors.EfCore.Fixtures;
 internal sealed class ConnectionStringFormFixture
 {
     public ConnectionParam Postgres { get; } = new PostgresConnectionDriver().Params.Single(p => p.Type == ConnectionParamType.ConnectionString);
+
+    public ConnectionParam PostgresSql { get; } = new PostgresSqlConnectionDriver().Params.Single(p => p.Type == ConnectionParamType.ConnectionString);
 
     public ConnectionParam SqlServer { get; } = new SqlServerConnectionDriver().Params.Single(p => p.Type == ConnectionParamType.ConnectionString);
 

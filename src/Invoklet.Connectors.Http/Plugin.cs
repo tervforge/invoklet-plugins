@@ -5,7 +5,7 @@ namespace Invoklet.Connectors.Http;
 
 public sealed class Plugin : IConnectionPlugin
 {
-    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.http", "1.0.0");
+    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.http", "1.1.0");
 
     public void Register(ConnectionPluginContext context)
     {

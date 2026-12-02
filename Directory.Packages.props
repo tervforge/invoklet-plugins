@@ -4,9 +4,14 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The public plugin contracts. The host supplies its own copy at run time; see the contract version policy in Invoklet. -->
-    <PackageVersion Include="Invoklet.Plugins" Version="1.0.0" />
-    <PackageVersion Include="Invoklet.Contracts" Version="1.0.0" />
-    <PackageVersion Include="Invoklet.Format.MdRun" Version="1.0.0" />
+    <PackageVersion Include="Invoklet.Plugins" Version="1.1.0" />
+    <PackageVersion Include="Invoklet.Contracts" Version="1.1.0" />
+    <PackageVersion Include="Invoklet.Format.MdRun" Version="1.1.0" />
+    <!-- The first Invoklet that ships each minor version of the contracts. Their assembly version stays 1.0.0.0 across 1.x, so an
+         older Invoklet would load a plugin built against newer contracts and fail at its first new call; a connector's minAppVersion
+         must be at least the version listed here, which the build checks (PluginPackage.props). -->
+    <InvokletContractsMinAppVersion Include="1.0" MinAppVersion="0.13.0" />
+    <InvokletContractsMinAppVersion Include="1.1" MinAppVersion="0.14.0" />
     <!-- gRPC -->
     <PackageVersion Include="Grpc.Net.Client" Version="2.84.0" />
     <PackageVersion Include="Grpc.Reflection" Version="2.84.0" />

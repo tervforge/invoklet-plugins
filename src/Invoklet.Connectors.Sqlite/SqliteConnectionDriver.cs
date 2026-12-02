@@ -13,7 +13,7 @@ namespace Invoklet.Connectors.Sqlite;
 /// set per table, as LINQPad gives a typed data context: <c>Connections.Shop.Customers.Where(c => c.City == "Oslo")</c>. A relative path is read from
 /// the script's folder.
 /// </summary>
-public sealed class SqliteConnectionDriver : EfCoreConnectionDriver
+public sealed class SqliteConnectionDriver : EfCoreConnectionDriver, IConnectionDriver
 {
     public const string DriverId = "sqlite";
 
@@ -27,6 +27,11 @@ public sealed class SqliteConnectionDriver : EfCoreConnectionDriver
     public override string Id => DriverId;
 
     public override string DisplayName => "SQLite";
+
+    public string CreatableFileParameterKey => File;
+
+    public Task<ConnectionTestResult> CreateFileAsync(string path, CancellationToken cancellationToken) =>
+        Task.FromResult(SqliteDatabaseFile.Create(path, cancellationToken));
 
     // The description is the model of EF Core now, not the tables of the file as SQLite lists them.
     public override string SchemaVersion => "7";

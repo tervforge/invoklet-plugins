@@ -8,6 +8,7 @@ using Invoklet.Languages.CSharp.IntelliSense;
 using Invoklet.Languages.DotnetCommon;
 using Invoklet.Languages.DotnetCommon.Sdk;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using Xunit;
 
 namespace Invoklet.Connectors.IntegrationTests.Connectors.Postgres;
@@ -44,6 +45,51 @@ public sealed class PostgresSqlScriptTests
         var connectionString = Environment.GetEnvironmentVariable("INVOKLET_TEST_POSTGRES");
         Assert.SkipWhen(string.IsNullOrWhiteSpace(connectionString), "INVOKLET_TEST_POSTGRES names no server.");
         return CheckScriptAsync(connectionString!, readOnly: true, execute: true);
+    }
+
+    [Fact]
+    public async Task Passfile_WhenPasswordIsOmitted_ConnectsInTheFormAndTheScript()
+    {
+        var configured = Environment.GetEnvironmentVariable("INVOKLET_TEST_POSTGRES");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(configured), "INVOKLET_TEST_POSTGRES names no server.");
+        var builder = new NpgsqlConnectionStringBuilder(configured) { Pooling = false };
+        Assert.SkipWhen(string.IsNullOrEmpty(builder.Password), "The test connection string must contain the test password.");
+        var folder = Directory.CreateTempSubdirectory("Invoklet-pgpass");
+        var cancel = TestContext.Current.CancellationToken;
+        try
+        {
+            var path = Path.Combine(folder.FullName, "pgpass");
+            var entry = string.Join(':', new[]
+            {
+                builder.Host, builder.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                builder.Database, builder.Username, builder.Password,
+            }.Select(value => (value ?? "").Replace("\\", "\\\\", StringComparison.Ordinal).Replace(":", "\\:", StringComparison.Ordinal)));
+            var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+                fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+            await using (var writer = new StreamWriter(new FileStream(path, fileOptions)))
+            {
+                await writer.WriteLineAsync(entry.AsMemory(), cancel);
+            }
+
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var relative = Path.GetRelativePath(home, path);
+            builder.Password = null;
+            builder.Passfile = Path.IsPathRooted(relative) ? path : "~/" + relative;
+            var driver = new PostgresSqlConnectionDriver();
+            var result = await driver.TestAsync(new Dictionary<string, MdRunValue>
+            {
+                ["connectionString"] = MdRunValue.Of(builder.ConnectionString),
+            }, cancel);
+
+            Assert.True(result.Succeeded, result.Message);
+            await CheckScriptAsync(builder.ConnectionString, readOnly: true, execute: true);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     private static async Task CheckScriptAsync(string connectionString, bool readOnly, bool execute)

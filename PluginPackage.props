@@ -25,6 +25,27 @@
     <!-- Only the plugin being packed publishes its manifest: a referenced plugin (EF Core) has a manifest of its own. -->
     <None Include="invoklet-plugin.json" CopyToPublishDirectory="PreserveNewest" Condition="'$(PluginPayloadProject)' == '$(MSBuildProjectName)'" />
   </ItemGroup>
+  <Target Name="CheckPluginMinAppVersion" BeforeTargets="Build;GenerateNuspec">
+    <ItemGroup>
+      <_InvokletContractsPackage Include="@(PackageVersion)" Condition="'%(Identity)' == 'Invoklet.Contracts'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_InvokletContractsVersion>@(_InvokletContractsPackage->'%(Version)')</_InvokletContractsVersion>
+      <_InvokletContractsMinor>$([System.Version]::Parse('$(_InvokletContractsVersion)').ToString(2))</_InvokletContractsMinor>
+    </PropertyGroup>
+    <ItemGroup>
+      <_RequiredMinAppVersion Include="@(InvokletContractsMinAppVersion)" Condition="'%(Identity)' == '$(_InvokletContractsMinor)'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_RequiredMinAppVersionText>@(_RequiredMinAppVersion->'%(MinAppVersion)')</_RequiredMinAppVersionText>
+      <_PluginMinAppVersion>$([System.Text.RegularExpressions.Regex]::Match($(_PluginManifestText), '"minAppVersion"\s*:\s*"([^"]+)"').Groups[1].Value)</_PluginMinAppVersion>
+      <_PluginMinAppVersion Condition="'$(_PluginMinAppVersion)' == ''">0.0</_PluginMinAppVersion>
+    </PropertyGroup>
+    <Error Condition="'$(_RequiredMinAppVersionText)' == ''"
+           Text="Invoklet.Contracts $(_InvokletContractsVersion) has no InvokletContractsMinAppVersion entry in Directory.Packages.props." />
+    <Error Condition="'$(_RequiredMinAppVersionText)' != '' and $([MSBuild]::VersionLessThan('$(_PluginMinAppVersion)', '$(_RequiredMinAppVersionText)'))"
+           Text="invoklet-plugin.json must set minAppVersion to $(_RequiredMinAppVersionText) or later: the plugin is built against Invoklet.Contracts $(_InvokletContractsVersion)." />
+  </Target>
   <Target Name="AddPluginPayloadToPackage" BeforeTargets="_GetPackageFiles">
     <RemoveDir Directories="$(PluginPayloadDirectory)" />
     <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish"
