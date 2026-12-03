@@ -13,6 +13,11 @@ public sealed class SqliteSqlConnectionDriver : IConnectionDriver, ICSharpClient
     public string DisplayName => "SQLite (SQL)";
     public ConnectionCategory Category => ConnectionCategory.Database;
 
+    public string CreatableFileParameterKey => FileKey;
+
+    public Task<ConnectionTestResult> CreateFileAsync(string path, CancellationToken cancellationToken) =>
+        Task.FromResult(SqliteDatabaseFile.Create(path, cancellationToken));
+
     public IReadOnlyList<ConnectionParam> Params { get; } =
     [
         new(FileKey, "Database file", ConnectionParamType.File, Required: true, Example: "data.db",

@@ -13,20 +13,24 @@ namespace Invoklet.Connectors.IntegrationTests;
 [Trait("Category", "Integration")]
 public sealed class ConnectorPluginLoadingTests
 {
+    private static readonly Version CompatibleApplication = new(0, 14, 0);
+
+    private static string PackagePath(string id) =>
+        Assert.Single(Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "connector-packages"), $"tervforge.{id}.*.nupkg"));
     // The release check: the packed connectors, installed from their .nupkg files into an empty user folder, load at the next start
     // with every driver in the order an installation always had.
     [Fact]
     public void PackedConnectors_InstallIntoAnEmptyUserFolderAndLoadAfterRestart()
     {
         using var package = new SampleConnectorPackage();
-        var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty);
+        var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty, CompatibleApplication);
         string[] ids = ["invoklet.connector.efcore", "invoklet.connector.http", "invoklet.connector.grpc", "invoklet.connector.sqlite",
-            "invoklet.connector.postgres", "invoklet.connector.sqlserver"];
+            "invoklet.connector.postgres", "invoklet.connector.sqlserver", "invoklet.connector.postgres-sql", "invoklet.connector.sqlite-sql"];
         var before = LoadUser(new ConnectionDriverRegistry(), package);
 
         foreach (var id in ids)
         {
-            using var prepared = installer.PrepareArchive(Path.Combine(AppContext.BaseDirectory, "connector-packages", "tervforge." + id + ".1.0.0.nupkg"));
+            using var prepared = installer.PrepareArchive(PackagePath(id));
             Assert.Equal(id, prepared.Manifest.Id);
             installer.Install(prepared);
         }
@@ -38,18 +42,35 @@ public sealed class ConnectorPluginLoadingTests
         var restarted = LoadUser(registry, package);
         Assert.Empty(restarted.Rejected.SelectMany(plugin => plugin.Diagnostics.Select(diagnostic => $"{plugin.Id}: {diagnostic.Message}")));
         Assert.All(ids, id => Assert.Equal(PluginTrust.Trusted, restarted.Find(id)?.Trust));
-        Assert.Equal(["http", "openapi", "grpc", "sqlite", "postgres", "sqlserver"], registry.Drivers.Select(driver => driver.Id));
+        Assert.Equal(["http", "openapi", "grpc", "sqlite", "postgres", "sqlserver", "postgres-sql", "sqlite-sql"],
+            registry.Drivers.Select(driver => driver.Id));
         Assert.Equal(["invoklet.connector.efcore"], restarted.Find("invoklet.connector.sqlite")!.Manifest.DependsOn);
         Assert.Equal("Invoklet plugin: invoklet.connector.efcore",
             AssemblyLoadContext.GetLoadContext(registry.Find("sqlserver")!.GetType().BaseType!.Assembly)?.Name);
     }
 
     [Fact]
+    public void InstallFromFeed_AConnectorNeedsANewerApplication_LeavesTheInventoryUnchanged()
+    {
+        const string id = "invoklet.connector.postgres-sql";
+        var installedApplication = new Version(0, 13, 0);
+        using var package = new SampleConnectorPackage();
+        var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty, installedApplication);
+        using var prepared = installer.PrepareArchive(PackagePath(id));
+        var before = LoadUser(new ConnectionDriverRegistry(), package, installedApplication);
+
+        var error = Assert.Throws<PluginRegistrationException>(() => installer.InstallFromFeed([prepared], before, []));
+
+        Assert.Contains("needs Invoklet 0.14.0 or newer", error.Message, StringComparison.Ordinal);
+        Assert.Empty(package.Inventory.Read().Entries);
+    }
+
+    [Fact]
     public void PackedProvider_WithoutEfCore_IsRejectedForTheMissingDependency()
     {
         using var package = new SampleConnectorPackage();
-        var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty);
-        using (var prepared = installer.PrepareArchive(Path.Combine(AppContext.BaseDirectory, "connector-packages", "tervforge.invoklet.connector.sqlite.1.0.0.nupkg")))
+        var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty, CompatibleApplication);
+        using (var prepared = installer.PrepareArchive(PackagePath("invoklet.connector.sqlite")))
             installer.Install(prepared);
         var registry = new ConnectionDriverRegistry();
 
@@ -66,8 +87,8 @@ public sealed class ConnectorPluginLoadingTests
         var session = Load(registry);
 
         Assert.Empty(session.Rejected);
-        Assert.Equal(6, session.Loaded.Count);
-        Assert.Equal(["grpc", "http", "openapi", "postgres", "sqlite", "sqlserver"],
+        Assert.Equal(8, session.Loaded.Count);
+        Assert.Equal(["grpc", "http", "openapi", "postgres", "postgres-sql", "sqlite", "sqlite-sql", "sqlserver"],
             registry.Drivers.Select(driver => driver.Id).Order(StringComparer.Ordinal));
         Assert.All(registry.Drivers, driver => Assert.IsAssignableFrom<ICSharpClientSource>(driver));
         var sqlite = registry.Find("sqlite")!;
@@ -79,7 +100,7 @@ public sealed class ConnectorPluginLoadingTests
     }
 
     [Fact]
-    public async Task PublishedSqlite_ReadsSchemaThroughThePluginContext()
+    public async Task PublishedSqlite_CreatesDatabaseAndReadsSchemaThroughThePluginContext()
     {
         var registry = new ConnectionDriverRegistry();
         var session = Load(registry);
@@ -90,7 +111,12 @@ public sealed class ConnectorPluginLoadingTests
         try
         {
             var file = Path.Combine(folder.FullName, "demo.db");
-            await using (var database = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString()))
+            var creation = await driver.CreateFileAsync(file, cancellationToken);
+            Assert.True(creation.Succeeded, creation.Message);
+            await using (var database = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = file, Mode = SqliteOpenMode.ReadWrite, Pooling = false,
+            }.ToString()))
             {
                 await database.OpenAsync(cancellationToken);
                 await using var command = database.CreateCommand();
@@ -118,7 +144,7 @@ public sealed class ConnectorPluginLoadingTests
         using var package = new SampleConnectorPackage();
         var store = package.Inventory;
         var bundled = BundledCatalog();
-        var installer = new PluginPackageInstaller(package.UserDirectory, store, bundled);
+        var installer = new PluginPackageInstaller(package.UserDirectory, store, bundled, CompatibleApplication);
         using var prepared = installer.PrepareArchive(package.CreatePackage(dependency: sqlite));
         var registry = new ConnectionDriverRegistry();
         if (!installedDuringSession) installer.Install(prepared);
@@ -185,15 +211,38 @@ public sealed class ConnectorPluginLoadingTests
         Assert.NotNull(registry.Find("grpc"));
     }
 
-    private static string PackageDirectory => Path.Combine(AppContext.BaseDirectory, "connector-fixtures", "plugins");
+    private static readonly Lazy<string> Bundled = new(InstallBundled);
+
+    private static string PackageDirectory => Bundled.Value;
 
     private static BundledPluginCatalog BundledCatalog() =>
-        BundledPluginCatalog.Read(Path.Combine(PackageDirectory, BundledPluginCatalog.FileName));
+        new(PluginDiscovery.Scan([new PluginSource(PackageDirectory, PluginTrust.Bundled)]).Select(plugin =>
+            new BundledPluginEntry(plugin.Manifest!.Id, plugin.Manifest.Version, PluginContent.ComputeHash(plugin.Directory))));
 
-    private static PluginSession LoadUser(ConnectionDriverRegistry registry, SampleConnectorPackage package) =>
+    // The packed connectors, unpacked once by the installer into a folder the tests load as the application's bundled plugins.
+    private static string InstallBundled()
+    {
+        var root = Directory.CreateTempSubdirectory("Invoklet-bundled-connectors").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        };
+        var directory = Path.Combine(root, "plugins");
+        var installer = new PluginPackageInstaller(directory, new PluginInventoryStore(Path.Combine(root, PluginInventory.FileName)),
+            BundledPluginCatalog.Empty, CompatibleApplication);
+        foreach (var archive in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "connector-packages"), "tervforge.*.nupkg").Order(StringComparer.Ordinal))
+        {
+            using var prepared = installer.PrepareArchive(archive);
+            installer.Install(prepared);
+        }
+        return directory;
+    }
+
+    private static PluginSession LoadUser(ConnectionDriverRegistry registry, SampleConnectorPackage package, Version? version = null) =>
         new PluginLoader(new PluginLoaderOptions
         {
-            ApplicationVersion = new Version(1, 0),
+            ApplicationVersion = version ?? CompatibleApplication,
             UserDirectory = package.UserDirectory,
             Inventory = package.Inventory.Read(),
             NativeLibraryCacheDirectory = Path.Combine(AppContext.BaseDirectory, "connector-native-cache"),
@@ -202,7 +251,7 @@ public sealed class ConnectorPluginLoadingTests
     private static PluginSession Load(ConnectionDriverRegistry registry, PluginInventory? inventory = null, string? userDirectory = null) =>
         new PluginLoader(new PluginLoaderOptions
         {
-            ApplicationVersion = new Version(1, 0),
+            ApplicationVersion = CompatibleApplication,
             BundledDirectory = PackageDirectory,
             BundledCatalog = BundledCatalog(),
             Inventory = inventory ?? PluginInventory.Empty,

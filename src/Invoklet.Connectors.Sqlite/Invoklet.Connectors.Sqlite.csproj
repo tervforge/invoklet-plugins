@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <Compile Include="../Shared/SqliteDatabaseFile.cs" Link="SqliteDatabaseFile.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Invoklet.Connectors.Tests" />

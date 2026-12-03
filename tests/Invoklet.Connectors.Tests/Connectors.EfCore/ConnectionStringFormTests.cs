@@ -43,6 +43,36 @@ public sealed class ConnectionStringFormTests
     }
 
     [Fact]
+    public void SelectedAuthMode_PostgresSqlPgpassChosen_ReplacesThePasswordWithTheDefaultPassfile()
+    {
+        // Arrange
+        var fixture = new ConnectionStringFormFixture();
+        var sut = fixture.CreateSut(fixture.PostgresSql, "Host=db;Username=app;Password=${secret:shop};SSL Mode=Require");
+
+        // Act
+        sut.SelectedAuthMode = sut.AuthModes.Single(m => m.Label == "pgpass file");
+
+        // Assert
+        Assert.Equal("Host=db;Username=app;SSL Mode=Require;Passfile=" + PostgresConnectionDriver.DefaultPassfile, sut.Text);
+        Assert.False(ConnectionStringFormFixture.Shown(sut, "Password"));
+        Assert.True(ConnectionStringFormFixture.Shown(sut, "Passfile"));
+    }
+
+    [Fact]
+    public void Constructor_PostgresSqlWithACustomPassfile_RestoresPgpassMode()
+    {
+        // Arrange
+        var fixture = new ConnectionStringFormFixture();
+
+        // Act
+        var sut = fixture.CreateSut(fixture.PostgresSql, "Host=db;Passfile=~/connections/pgpass");
+
+        // Assert
+        Assert.Equal("pgpass file", sut.SelectedAuthMode?.Label);
+        Assert.Equal("~/connections/pgpass", sut.Parts.Single(p => p.Part.Key == "Passfile").Value);
+    }
+
+    [Fact]
     public void Text_IntegratedSecurityWritten_SignsInWithKerberos()
     {
         // Arrange

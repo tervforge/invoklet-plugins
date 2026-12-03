@@ -53,7 +53,10 @@ nullable columns. This driver requires Dapper and Microsoft.Data.Sqlite in the s
 
 Add a PostgreSQL (SQL) connection and use the same `QueryAsync` API. The script uses
 Dapper and Npgsql. For example, `SELECT @id::integer` with `new { id = 7 }` is read
-with `row.GetInt32(0)`. Put passwords in a `${secret:name}` placeholder.
+with `row.GetInt32(0)`. Under **Sign in with**, select **Password** and use a `${secret:name}`
+placeholder, or select **pgpass file** and keep the suggested path or enter your own.
+**Test Connection** and scripts expand `~` to the current user's home directory. With no password
+or file specified in the connection string, Npgsql uses `PGPASSFILE` or its standard per-user file.
 The read-only option runs each query in a PostgreSQL read-only transaction by default.
 Use a restricted PostgreSQL role when access must be enforced by permissions.
 

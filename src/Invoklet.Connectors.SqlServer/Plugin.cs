@@ -5,7 +5,7 @@ namespace Invoklet.Connectors.SqlServer;
 
 public sealed class Plugin : IConnectionPlugin
 {
-    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.sqlserver", "1.0.0");
+    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.sqlserver", "1.1.0");
 
     public void Register(ConnectionPluginContext context)
     {
