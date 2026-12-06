@@ -48,34 +48,49 @@ def request(url: str, token: str | None) -> urllib.request.Request:
     return urllib.request.Request(url, headers=headers)
 
 
-def fetch(url: str, token: str | None) -> bytes | None:
-    """The body of a GET, or None for 404; any other failure stops the script."""
+def fetch(url: str, token: str | None, *, allow_forbidden: bool = False) -> bytes | None:
+    """The body of a GET, or None when the package is unavailable and a fallback is allowed."""
     try:
         with urllib.request.urlopen(request(url, token), timeout=60) as response:
             return response.read()
     except urllib.error.HTTPError as error:
-        if error.code == 404:
+        if error.code == 404 or (allow_forbidden and error.code == 403):
             return None
         raise SystemExit(f"error: {url} answered {error.code}")
 
 
-def mirror(index_url: str, local_versions: dict[str, set[str]], token: str | None) -> list[bytes]:
-    """Versions of local package IDs that are missing from the build artifacts."""
+def package_base_address(index_url: str, token: str | None) -> str:
     index = json.loads(fetch(index_url, token) or b"{}")
     base = next((resource["@id"] for resource in index.get("resources", [])
                  if resource.get("@type", "").startswith("PackageBaseAddress/")), None)
     if base is None:
         raise SystemExit(f"error: {index_url} has no package base address")
-    base = base.rstrip("/") + "/"
+    return base.rstrip("/") + "/"
+
+
+def mirror(index_url: str, local_versions: dict[str, set[str]], token: str | None,
+           previous_index_url: str | None = None) -> list[bytes]:
+    """Versions of local package IDs that are missing from the build artifacts."""
+    base = package_base_address(index_url, token)
+    previous_base = None
     packages = []
     for package_id, versions in sorted(local_versions.items()):
         listing = fetch(f"{base}{package_id}/index.json", token)
         for version in json.loads(listing)["versions"] if listing else []:
-            if version.lower() in versions:
+            version = version.lower()
+            if version in versions:
                 continue
-            body = fetch(f"{base}{package_id}/{version}/{package_id}.{version}.nupkg", token)
+            path = f"{package_id}/{version}/{package_id}.{version}.nupkg"
+            body = fetch(base + path, token, allow_forbidden=previous_index_url is not None)
+            if body is None and previous_index_url is not None:
+                if previous_base is None:
+                    previous_base = package_base_address(previous_index_url, None)
+                body = fetch(previous_base + path, None)
             if body is None:
                 raise SystemExit(f"error: {package_id} {version} is listed but cannot be downloaded")
+            spec = read_nuspec(body)
+            if (spec["id"].lower(), spec["version"].lower()) != (package_id, version):
+                raise SystemExit(f"error: downloaded package does not match {package_id} {version}")
             packages.append(body)
     return packages
 
@@ -128,6 +143,7 @@ def main() -> int:
     parser.add_argument("--base-url", required=True, help="where the feed will be served, such as https://owner.github.io/repo/")
     parser.add_argument("--packages", required=True, type=Path, help="folder of .nupkg files to publish")
     parser.add_argument("--mirror", help="a NuGet v3 index.json whose versions of the same ids are republished too")
+    parser.add_argument("--previous-feed", help="public v3 index to try for historical packages unavailable from the mirror")
     parser.add_argument("--out", required=True, type=Path, help="output folder, replaced")
     arguments = parser.parse_args()
 
@@ -140,7 +156,7 @@ def main() -> int:
         for body in local:
             nuspec = read_nuspec(body)
             local_versions.setdefault(nuspec["id"].lower(), set()).add(nuspec["version"].lower())
-        packages = mirror(arguments.mirror, local_versions, os.environ.get("NUGET_AUTH_TOKEN")) + local
+        packages = mirror(arguments.mirror, local_versions, os.environ.get("NUGET_AUTH_TOKEN"), arguments.previous_feed) + local
 
     if arguments.out.exists():
         shutil.rmtree(arguments.out)
