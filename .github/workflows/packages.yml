@@ -96,6 +96,7 @@ jobs:
 
       # A version is pushed only once GitHub Packages confirmed it is not there; one already there is fine only when its sources did
       # not change. Any other answer from the API stops the job, so a failed lookup never passes an old package off as new.
+      # Data-only themes do not consume the app revision or connector package dependencies.
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -103,7 +104,7 @@ jobs:
           API_KEY: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          shared=(Directory.Build.props Directory.Packages.props build/PluginIdentity.props build/icon.png)
+          shared=(build/PluginIdentity.props build/icon.png)
           if [ "$(jq -r .version src/*/invoklet-plugin.json | sort -u | wc -l)" -ne 1 ]; then
             echo "::error::The connectors are released under one version; their invoklet-plugin.json files disagree."
             exit 1
@@ -122,11 +123,14 @@ jobs:
             version=$(jq -r .version "$manifest")
             inputs=("${shared[@]}" "$dir")
             case "$dir" in
-              src/*) inputs+=(PluginPackage.props build/EfCoreDesign.props) ;;
+              src/*) inputs+=(Directory.Build.props Directory.Packages.props PluginPackage.props build/ConnectorPayloads.targets build/EfCoreDesign.props) ;;
               themes/*) inputs+=(ThemePackage.props) ;;
             esac
             if published "$id" "$version"; then
-              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" HEAD -- "${inputs[@]}"; then
+              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" HEAD -- "${inputs[@]}" &&
+                 { [[ "$dir" != themes/* ]] ||
+                   git diff --quiet -I '^[[:space:]]*<InvokletCommit>[^<]*</InvokletCommit>[[:space:]]*$' \
+                     "$BEFORE" HEAD -- Directory.Build.props; }; then
                 echo "$id $version is published and unchanged."
                 continue
               fi
