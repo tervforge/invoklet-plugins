@@ -66,6 +66,9 @@ jobs:
         if: github.event_name != 'push'
         run: &pack_plugins dotnet pack PluginPackages.slnx -c Release -warnaserror -o artifacts/packages
 
+      - name: Static feed tests
+        run: python3 -m unittest discover -s build -p 'test_*.py'
+
       # Builds the integration tests too, so they keep compiling; CI=true leaves them out of the run (they need servers, README.md).
       - name: Tests
         run: |
@@ -176,7 +179,8 @@ jobs:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           python3 build/static_feed.py --base-url "$PAGES_BASE_URL/" --packages artifacts/packages \
-            --mirror https://nuget.pkg.github.com/tervforge/index.json --out site
+            --mirror https://nuget.pkg.github.com/tervforge/index.json \
+            --previous-feed "${PAGES_BASE_URL%/}/v3/index.json" --out site
 
       # GitHub Pages requires a deployment artifact to serve the feed without a token.
       - uses: actions/upload-pages-artifact@v3
