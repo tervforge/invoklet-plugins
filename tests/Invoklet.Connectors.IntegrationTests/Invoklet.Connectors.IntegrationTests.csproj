@@ -2,6 +2,8 @@
   <!-- Real SQLite files, gRPC and database servers, provider reverse engineering, compiled scripts and the packed plugins loaded by the
        plugin host. Server tests require INVOKLET_TEST_* variables. Not run when CI is set; run them explicitly (see README.md). -->
   <PropertyGroup>
+    <!-- The application the plugins are tested in runs on .NET 11; the plugins themselves stay on .NET 10. -->
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject Condition="'$(CI)' == 'true'">false</IsTestProject>
     <RootNamespace>Invoklet.Connectors.IntegrationTests</RootNamespace>

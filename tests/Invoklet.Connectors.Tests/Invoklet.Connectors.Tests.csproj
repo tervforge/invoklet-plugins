@@ -2,6 +2,8 @@
   <!-- The unit tests of the connection drivers; none reaches a database server (those are in Invoklet.Connectors.IntegrationTests).
        Scripts compile and run through an Invoklet checkout at $(InvokletRoot). -->
   <PropertyGroup>
+    <!-- The application the plugins are tested in runs on .NET 11; the plugins themselves stay on .NET 10. -->
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <RootNamespace>Invoklet.Connectors.Tests</RootNamespace>
   </PropertyGroup>
