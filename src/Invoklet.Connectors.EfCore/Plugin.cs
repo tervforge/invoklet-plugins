@@ -4,5 +4,5 @@ namespace Invoklet.Connectors.EfCore;
 
 public sealed class Plugin : IInvokletPlugin
 {
-    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.efcore", "1.1.0");
+    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.efcore", "1.1.1");
 }
