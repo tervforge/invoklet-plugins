@@ -63,12 +63,14 @@ public sealed class SqliteConnectionTests : IDisposable
     private static Dictionary<string, MdRunValue> Resolved(MdRunConnection connection) =>
         ConnectionPlaceholderResolver.Resolve(connection.Params, _ => null, _ => null).Params.ToDictionary();
 
-    // EF Core 10 only runs on .NET 10: a script on an older framework is given the release that runs there.
+    // EF Core 10 only runs on .NET 10: a script on an older framework is given the release that runs there, on .NET 11
+    // the EF Core 11 release, and on a framework newer than that the EF Core 10 one, which runs there too.
     [Theory]
     [InlineData("net8.0", "8.0.33")]
     [InlineData("net9.0", "9.0.22")]
     [InlineData("net10.0", SqliteConnectionDriver.EntityFrameworkVersion)]
-    [InlineData("net11.0", SqliteConnectionDriver.EntityFrameworkVersion)]
+    [InlineData("net11.0", "11.0.1")]
+    [InlineData("net12.0", SqliteConnectionDriver.EntityFrameworkVersion)]
     [InlineData("latest", SqliteConnectionDriver.EntityFrameworkVersion)]
     [InlineData(null, SqliteConnectionDriver.EntityFrameworkVersion)]
     [InlineData("net", SqliteConnectionDriver.EntityFrameworkVersion)]

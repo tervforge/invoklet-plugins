@@ -40,6 +40,7 @@ public class PostgresConnectionDriverTests
     [InlineData("net8.0", "8.0.11")]
     [InlineData("net9.0", "9.0.4")]
     [InlineData("net10.0", PostgresConnectionDriver.EntityFrameworkVersion)]
+    [InlineData("net11.0", "11.0.0")]
     [InlineData("latest", PostgresConnectionDriver.EntityFrameworkVersion)]
     [InlineData(null, PostgresConnectionDriver.EntityFrameworkVersion)]
     public void PackagesFor_TheTargetFramework_PicksTheProviderThatRunsThere(string? framework, string expected)

@@ -58,11 +58,12 @@ public sealed class PostgresConnectionDriver : EfCoreConnectionDriver
 
     public override IReadOnlyDictionary<string, string> Packages { get; } = new Dictionary<string, string> { [Package] = EntityFrameworkVersion };
 
-    // The provider's release for the EF Core of the script's framework.
+    // The provider's release for the EF Core of the script's framework: .NET 11 gets EF Core 11.
     public override IReadOnlyDictionary<string, string> PackagesFor(string? targetFramework) => MajorVersion(targetFramework) switch
     {
         8 => new Dictionary<string, string> { [Package] = "8.0.11" },
         9 => new Dictionary<string, string> { [Package] = "9.0.4" },
+        11 => new Dictionary<string, string> { [Package] = "11.0.0" },
         _ => Packages,
     };
 

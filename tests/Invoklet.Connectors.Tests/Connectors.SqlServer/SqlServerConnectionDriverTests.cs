@@ -40,6 +40,7 @@ public class SqlServerConnectionDriverTests
     [InlineData("net8.0", "8.0.33")]
     [InlineData("net9.0", "9.0.22")]
     [InlineData("net10.0", SqlServerConnectionDriver.EntityFrameworkVersion)]
+    [InlineData("net11.0", "11.0.1")]
     [InlineData("latest", SqlServerConnectionDriver.EntityFrameworkVersion)]
     [InlineData(null, SqlServerConnectionDriver.EntityFrameworkVersion)]
     public void PackagesFor_TheTargetFramework_PicksTheProviderThatRunsThere(string? framework, string expected)

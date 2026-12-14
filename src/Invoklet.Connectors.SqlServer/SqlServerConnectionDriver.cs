@@ -55,6 +55,7 @@ public sealed class SqlServerConnectionDriver : EfCoreConnectionDriver
     {
         8 => new Dictionary<string, string> { [Package] = "8.0.33" },
         9 => new Dictionary<string, string> { [Package] = "9.0.22" },
+        11 => new Dictionary<string, string> { [Package] = "11.0.1" },
         _ => Packages,
     };
 

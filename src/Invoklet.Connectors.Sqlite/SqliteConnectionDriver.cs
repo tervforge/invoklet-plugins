@@ -45,11 +45,13 @@ public sealed class SqliteConnectionDriver : EfCoreConnectionDriver, IConnection
 
     public override IReadOnlyDictionary<string, string> Packages { get; } = new Dictionary<string, string> { [Package] = EntityFrameworkVersion };
 
-    // EF Core 10 needs .NET 10: a script on an older framework gets the newest release that runs there.
+    // EF Core 10 needs .NET 10: a script on an older framework gets the newest release that runs there, one on .NET 11 the
+    // EF Core 11 release.
     public override IReadOnlyDictionary<string, string> PackagesFor(string? targetFramework) => MajorVersion(targetFramework) switch
     {
         8 => new Dictionary<string, string> { [Package] = "8.0.33" },
         9 => new Dictionary<string, string> { [Package] = "9.0.22" },
+        11 => new Dictionary<string, string> { [Package] = "11.0.1" },
         _ => Packages,
     };
 

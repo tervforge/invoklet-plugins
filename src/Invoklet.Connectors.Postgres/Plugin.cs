@@ -5,7 +5,7 @@ namespace Invoklet.Connectors.Postgres;
 
 public sealed class Plugin : IConnectionPlugin
 {
-    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.postgres", "1.1.1");
+    public PluginDescriptor Descriptor { get; } = new("invoklet.connector.postgres", "1.1.2");
 
     public void Register(ConnectionPluginContext context)
     {
