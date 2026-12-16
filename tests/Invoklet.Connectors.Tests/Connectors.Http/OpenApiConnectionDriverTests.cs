@@ -3,6 +3,7 @@ using System.Text;
 using Invoklet.Connectors.Http;
 using Invoklet.Contracts.Connections;
 using Invoklet.Format.MdRun;
+using Moq;
 using Xunit;
 
 namespace Invoklet.Connectors.Tests.Connectors.Http;
@@ -169,5 +170,36 @@ public class OpenApiConnectionDriverTests
 
         // Assert
         Assert.False(handler.AllowAutoRedirect);
+    }
+
+    // The client's namespace is the connection's code name, so a model a script writes out keeps its name when the description changes.
+    [Fact]
+    public void CreateClient_TheDescriptionChanges_KeepsTheNamespaceOfTheConnection()
+    {
+        // Arrange
+        var connection = new MdRunConnection { Name = "pets", Driver = OpenApiConnectionDriver.DriverId, Params = Params() };
+        var sut = new OpenApiConnectionDriver();
+        var drivers = new ConnectionDriverRegistry();
+        drivers.Register(sut);
+        GeneratedConnections Generate(string document)
+        {
+            var schemas = new Mock<IConnectionSchemaSource>();
+            schemas.Setup(s => s.Get(connection, It.IsAny<string?>())).Returns(OpenApiConnectionDriver.SchemaOf(OpenApiReader.Read(document)));
+            return GeneratedConnections.For([connection], MdRunLanguage.CSharp, sut.Packages.Keys, drivers, schemas.Object)!;
+        }
+
+        // Act
+        var before = Generate(Spec);
+        var after = Generate(Spec.Replace("\"removePet\"", "\"deletePet\"", StringComparison.Ordinal));
+
+        // Assert
+        foreach (var generated in new[] { before, after })
+        {
+            Assert.Empty(generated.Errors);
+            var client = Assert.Single(generated.Files);
+            Assert.Contains("namespace InvokletApis.Pets;", client.Text, StringComparison.Ordinal);
+            Assert.Contains("public sealed class Pet", client.Text, StringComparison.Ordinal);
+        }
+        Assert.Contains("DeletePetAsync", after.Files[0].Text, StringComparison.Ordinal);
     }
 }

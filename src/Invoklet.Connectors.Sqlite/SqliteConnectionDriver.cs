@@ -34,7 +34,7 @@ public sealed class SqliteConnectionDriver : EfCoreConnectionDriver, IConnection
         Task.FromResult(SqliteDatabaseFile.Create(path, cancellationToken));
 
     // The description is the model of EF Core now, not the tables of the file as SQLite lists them.
-    public override string SchemaVersion => "7";
+    public override string SchemaVersion => "8";
 
     protected override string Kind => "SQLite";
 

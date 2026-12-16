@@ -77,8 +77,8 @@ public sealed class EfConcurrencyTokenTests
     public void TheDescriptionOfADatabase_ThatHasNoConcurrencyTokenYet_IsReadAgain()
     {
         // The descriptions already kept were made without the mark: a new version of the format makes them be read again.
-        Assert.Equal("4", new SqlServerConnectionDriver().SchemaVersion);
-        Assert.Equal("4", new Invoklet.Connectors.Postgres.PostgresConnectionDriver().SchemaVersion);
-        Assert.Equal("7", new Invoklet.Connectors.Sqlite.SqliteConnectionDriver().SchemaVersion);
+        Assert.Equal("5", new SqlServerConnectionDriver().SchemaVersion);
+        Assert.Equal("5", new Invoklet.Connectors.Postgres.PostgresConnectionDriver().SchemaVersion);
+        Assert.Equal("8", new Invoklet.Connectors.Sqlite.SqliteConnectionDriver().SchemaVersion);
     }
 }

@@ -6,7 +6,7 @@ namespace Invoklet.Connectors.EfCore;
 
 /// <summary>
 /// The <c>DbContext</c> of a database: a set per table and view, each row a nested class, the keys and the navigation properties. It depends
-/// only on what was read from the database, so it is a file of the schema, compiled once into an assembly of its own and kept; a connection's
+/// only on what was read from the database and the connection's name, so it is compiled once into an assembly of its own and kept; a connection's
 /// class in the script derives from it and only says how to open the database.
 /// </summary>
 internal static class EfContextCode

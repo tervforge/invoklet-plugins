@@ -11,7 +11,7 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- The Invoklet commit these plugins are built and tested against in CI (its contracts and its application); moved on
          deliberately, together with the plugins that need a newer Invoklet. -->
-    <InvokletCommit>64cc4a80a925edae36612d89a557e328fdbb957e</InvokletCommit>
+    <InvokletCommit>17feaba4cabaf2de426720412b2ab7f2882cb73e</InvokletCommit>
     <!-- An Invoklet source checkout, for the tests that compile and run scripts through the application. -->
     <InvokletRoot Condition="'$(InvokletRoot)' == ''">$(MSBuildThisFileDirectory)../invoklet/</InvokletRoot>
     <InvokletRoot>$([MSBuild]::EnsureTrailingSlash('$(InvokletRoot)'))</InvokletRoot>

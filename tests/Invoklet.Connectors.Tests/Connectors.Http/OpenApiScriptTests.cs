@@ -131,7 +131,7 @@ public sealed class OpenApiScriptTests : IDisposable
             var pets = Connections.Pets;
             var all = await pets.ListPetsAsync("dog");
             Console.WriteLine(string.Join(",", all.Select(p => p.Name)));
-            var added = await pets.AddPetAsync(new Connections.PetsClient.Pet { Name = "New" });
+            var added = await pets.AddPetAsync(new InvokletApis.Pets.Api.Pet { Name = "New" });
             Console.WriteLine(added.Id);
             await pets.RemovePetAsync(7);
             try { await pets.RemovePetAsync(8); } catch (HttpRequestException ex) { Console.WriteLine(ex.StatusCode); }

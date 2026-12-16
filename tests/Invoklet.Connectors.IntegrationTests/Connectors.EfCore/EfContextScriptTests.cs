@@ -60,7 +60,7 @@ public sealed class EfContextScriptTests : IDisposable
             Console.WriteLine(shop.Orders.Include(o => o.Customer).First(o => o.Total == 99).Customer.Name);
             Console.WriteLine(shop.OrderItems.Count(i => i.OrderId == 1 && i.Line == 2));
             Console.WriteLine(shop.BigOrders.Count());
-            shop.Customers.Add(new Connections.ShopClient.Customer { Name = "Eve", City = "Bergen" });
+            shop.Customers.Add(new InvokletDatabases.Shop.Database.Customer { Name = "Eve", City = "Bergen" });
             shop.SaveChanges();
             Console.WriteLine(shop.Customers.Count() + " " + (shop.Customers.Single(c => c.Name == "Eve").Created is not null));
             """;

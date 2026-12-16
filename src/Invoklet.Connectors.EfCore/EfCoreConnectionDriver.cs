@@ -26,7 +26,7 @@ public abstract class EfCoreConnectionDriver : IConnectionSchemaDriver, ICSharpC
     public ConnectionCategory Category => ConnectionCategory.Database;
 
     /// <summary>Change when cached descriptions need to be read again after a driver update.</summary>
-    public virtual string SchemaVersion => "4";
+    public virtual string SchemaVersion => "5";
 
     /// <summary>The provider's EF Core package in the release Invoklet is built with.</summary>
     public abstract IReadOnlyDictionary<string, string> Packages { get; }
@@ -121,23 +121,21 @@ public abstract class EfCoreConnectionDriver : IConnectionSchemaDriver, ICSharpC
         return SchemaOf(await ReadAsync(resolvedParams, tools.ScriptDirectory, cancellationToken).ConfigureAwait(false));
     }
 
-    // The context is a file of the schema, like a gRPC server's classes: it is built once into an assembly that is kept, not again with every
-    // change to the script.
-    internal ConnectionSchema SchemaOf(IReadOnlyList<EfEntity> entities)
-    {
-        var data = JsonSerializer.Serialize(entities);
-        var context = new GeneratedSourceFile(ContextNamespace(data) + ".cs", EfContextCode.GenerateContext(ContextNamespace(data), Kind, UseCall, entities));
-        return new ConnectionSchema(Summary(entities), [context], data);
-    }
+    internal ConnectionSchema SchemaOf(IReadOnlyList<EfEntity> entities) => new(Summary(entities), [], JsonSerializer.Serialize(entities));
 
+    // The context is built once into an assembly that is kept, not again with every change to the script. Its namespace is the connection's
+    // code name, so a type written out in a script (InvokletDatabases.Shop.Database.Customer) keeps its name when the tables change.
     // The script queries with EF Core's extensions (Include, AsNoTracking, ToListAsync) as LINQ's own, without a using.
-    public ConnectionClientCode CreateClient(MdRunConnection connection, ConnectionCodeContext context) =>
-        new(EfContextCode.GenerateClient(connection, context, Kind, ConstructorStatements(connection, context),
-            "global::" + ContextNamespace(context.Schema?.Data ?? "[]") + "." + EfContextCode.ContextClass), ["Microsoft.EntityFrameworkCore"]);
-
-    // Named after what was read, so two connections to the same database share the context, and two databases never mix theirs.
-    private string ContextNamespace(string data) =>
-        "InvokletDatabases.Db" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Id + "\n" + UseCall + "\n" + data)))[..16];
+    public ConnectionClientCode CreateClient(MdRunConnection connection, ConnectionCodeContext context)
+    {
+        var ns = "InvokletDatabases." + MdRunConnection.CodeName(connection.Name);
+        var entities = JsonSerializer.Deserialize<List<EfEntity>>(context.Schema?.Data ?? "[]") ?? [];
+        return new ConnectionClientCode(EfContextCode.GenerateClient(connection, context, Kind, ConstructorStatements(connection, context),
+            "global::" + ns + "." + EfContextCode.ContextClass), ["Microsoft.EntityFrameworkCore"])
+        {
+            Files = [new GeneratedSourceFile(ns + ".cs", EfContextCode.GenerateContext(ns, Kind, UseCall, entities))],
+        };
+    }
 
     private async Task<List<EfEntity>> ReadAsync(IReadOnlyDictionary<string, MdRunValue> resolvedParams, string? scriptDirectory, CancellationToken cancellationToken)
     {

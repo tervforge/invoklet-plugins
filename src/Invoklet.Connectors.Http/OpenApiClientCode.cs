@@ -6,8 +6,8 @@ namespace Invoklet.Connectors.Http;
 
 /// <summary>
 /// The <c>HttpClient</c> of an OpenAPI description: a class for each named schema and an <c>…Async</c> method for each operation, so a script
-/// calls <c>Connections.Pets.GetPetAsync(7)</c> and gets a <c>Pet</c> back. Bodies and answers are JSON. It depends only on the description, so
-/// it is a file of the schema, compiled once into an assembly of its own and kept; the connection's class in the script derives from it and
+/// calls <c>Connections.Pets.GetPetAsync(7)</c> and gets a <c>Pet</c> back. Bodies and answers are JSON. It depends only on the description and the
+/// connection's name, so it is compiled once into an assembly of its own and kept; the connection's class in the script derives from it and
 /// only sets the address and the headers.
 /// </summary>
 internal static class OpenApiClientCode

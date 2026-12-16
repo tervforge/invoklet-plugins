@@ -13,7 +13,7 @@ namespace Invoklet.Connectors.IntegrationTests;
 [Trait("Category", "Integration")]
 public sealed class ConnectorPluginLoadingTests
 {
-    private static readonly Version CompatibleApplication = new(0, 14, 0);
+    private static readonly Version CompatibleApplication = new(0, 16, 0);
 
     private static string PackagePath(string id) =>
         Assert.Single(Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "connector-packages"), $"tervforge.{id}.*.nupkg"));
@@ -53,7 +53,7 @@ public sealed class ConnectorPluginLoadingTests
     public void InstallFromFeed_AConnectorNeedsANewerApplication_LeavesTheInventoryUnchanged()
     {
         const string id = "invoklet.connector.postgres-sql";
-        var installedApplication = new Version(0, 13, 0);
+        var installedApplication = new Version(0, 15, 3);
         using var package = new SampleConnectorPackage();
         var installer = new PluginPackageInstaller(package.UserDirectory, package.Inventory, BundledPluginCatalog.Empty, installedApplication);
         using var prepared = installer.PrepareArchive(PackagePath(id));
@@ -61,7 +61,7 @@ public sealed class ConnectorPluginLoadingTests
 
         var error = Assert.Throws<PluginRegistrationException>(() => installer.InstallFromFeed([prepared], before, []));
 
-        Assert.Contains("needs Invoklet 0.14.0 or newer", error.Message, StringComparison.Ordinal);
+        Assert.Contains("needs Invoklet 0.16.0 or newer", error.Message, StringComparison.Ordinal);
         Assert.Empty(package.Inventory.Read().Entries);
     }
 
@@ -127,7 +127,7 @@ public sealed class ConnectorPluginLoadingTests
             var schema = await driver.FetchSchemaAsync(new Dictionary<string, MdRunValue> { ["file"] = MdRunValue.Of(file) },
                 new ConnectionTools { GetPackageFolderAsync = (_, _, _) => throw new InvalidOperationException("SQLite requires no schema tools.") },
                 cancellationToken);
-            Assert.Contains(schema.Files, source => source.Text.Contains("Products", StringComparison.Ordinal));
+            Assert.Contains("products", schema.Summary, StringComparison.Ordinal);
         }
         finally { folder.Delete(recursive: true); }
     }

@@ -110,7 +110,7 @@ public sealed class EfRelationshipTests
     [Fact]
     public void TheSchemaVersions_AreRaisedSoThatDescriptionsWithoutTheKeyAreReadAgain()
     {
-        Assert.Equal("4", new SqlServerConnectionDriver().SchemaVersion);
-        Assert.Equal("7", new Invoklet.Connectors.Sqlite.SqliteConnectionDriver().SchemaVersion);
+        Assert.Equal("5", new SqlServerConnectionDriver().SchemaVersion);
+        Assert.Equal("8", new Invoklet.Connectors.Sqlite.SqliteConnectionDriver().SchemaVersion);
     }
 }

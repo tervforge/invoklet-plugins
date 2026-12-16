@@ -30,7 +30,7 @@ public sealed class OpenApiConnectionDriver : IConnectionSchemaDriver, ICSharpCl
 
     public string DisplayName => "OpenAPI/Swagger";
 
-    public string SchemaVersion => "2";
+    public string SchemaVersion => "3";
 
     public ConnectionCategory Category => ConnectionCategory.Http;
 
@@ -44,24 +44,24 @@ public sealed class OpenApiConnectionDriver : IConnectionSchemaDriver, ICSharpCl
     public Task<ConnectionTestResult> TestAsync(IReadOnlyDictionary<string, MdRunValue> resolvedParams, CancellationToken cancellationToken) =>
         _http.TestAsync(resolvedParams, cancellationToken);
 
-    public ConnectionClientCode CreateClient(MdRunConnection connection, ConnectionCodeContext context) =>
-        HttpConnectionDriver.BuildClient(connection, context, "OpenAPI connection", context.Schema is { } schema
-            ? "global::" + ClientNamespace(schema.Data) + "." + OpenApiClientCode.ClientClass
-            : "global::System.Net.Http.HttpClient");
-
-    // The client is a file of the schema, like a gRPC server's classes: it is built once into an assembly that is kept, not again with every
-    // change to the script.
-    internal static ConnectionSchema SchemaOf(OpenApiDocument document)
+    // The client is built once into an assembly that is kept, not again with every change to the script. Its namespace is the connection's
+    // code name, so a model written out in a script (InvokletApis.Pets.Api.Pet) keeps its name when the API's description changes.
+    public ConnectionClientCode CreateClient(MdRunConnection connection, ConnectionCodeContext context)
     {
-        var data = JsonSerializer.Serialize(document);
-        var count = document.Operations.Count;
-        return new ConnectionSchema(count == 1 ? "1 operation." : $"{count} operations.",
-            [new GeneratedSourceFile(ClientNamespace(data) + ".cs", OpenApiClientCode.Generate(ClientNamespace(data), document))], data);
+        if (context.Schema is not { } schema || JsonSerializer.Deserialize<OpenApiDocument>(schema.Data) is not { } document)
+            return HttpConnectionDriver.BuildClient(connection, context, "OpenAPI connection", "global::System.Net.Http.HttpClient");
+        var ns = "InvokletApis." + MdRunConnection.CodeName(connection.Name);
+        return HttpConnectionDriver.BuildClient(connection, context, "OpenAPI connection", "global::" + ns + "." + OpenApiClientCode.ClientClass) with
+        {
+            Files = [new GeneratedSourceFile(ns + ".cs", OpenApiClientCode.Generate(ns, document))],
+        };
     }
 
-    // Named after the description, so two connections to the same API share the client, and two APIs never mix theirs.
-    private static string ClientNamespace(string data) =>
-        "InvokletApis.Api" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(data)))[..16];
+    internal static ConnectionSchema SchemaOf(OpenApiDocument document)
+    {
+        var count = document.Operations.Count;
+        return new ConnectionSchema(count == 1 ? "1 operation." : $"{count} operations.", [], JsonSerializer.Serialize(document));
+    }
 
     // Where APIs usually publish their description, tried in this order under the base address and then under the address's root.
     internal static readonly string[] DocumentPaths =
